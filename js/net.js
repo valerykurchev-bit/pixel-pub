@@ -40,7 +40,7 @@ export function createNet() {
 
   // ---- public web: MQTT brokers ----
   async function initWeb() {
-    const mqtt = (await import('../lib/mqtt.esm.js')).default;
+    const mqtt = (await import('../lib/mqtt.esm.js?v=202612231523')).default;
     const id = 'w' + Math.random().toString(36).slice(2, 12);
     const topic = `${TOPIC}/${roomName()}`, onlineTopic = `${TOPIC}/_online`;
     const seenOnline = new Map();   // id -> last heard (ms)

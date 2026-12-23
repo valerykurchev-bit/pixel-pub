@@ -111,3 +111,7 @@ label{display:block;margin-bottom:4px;color:var(--dim);font-size:15px}
   .qopts,.drinkList{grid-template-columns:minmax(0,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.loadErr{position:fixed;inset:auto 16px 16px 16px;max-width:520px;margin:0 auto;background:#3a2418;border:2px solid #ff8a8a;border-radius:8px;padding:12px 16px;z-index:50;color:#f6e7c8}
+.loadErr p{margin:0 0 8px}
+.loadErr kbd{background:#1a100b;border-radius:3px;padding:0 4px}

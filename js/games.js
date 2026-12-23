@@ -1,7 +1,7 @@
 // The four minigames. Each runs locally from a shared seed, so everyone at a table plays the
 // same round; players publish only their result. Canvas games draw on a 200x120 canvas.
-import { mulberry, text3, text3w, DRINKS, drawMug } from './art.js';
-import { sfx } from './sfx.js';
+import { mulberry, text3, text3w, DRINKS, drawMug } from './art.js?v=202612231523';
+import { sfx } from './sfx.js?v=202612231523';
 
 export const STATIONS = [
   { id: 'darts', name: 'Darts', mode: 'vs', x: 290, y: 96, desc: 'Three darts each, highest total wins. The board is steady; your hand gets less so with every pint.' },

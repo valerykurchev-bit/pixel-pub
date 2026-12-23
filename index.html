@@ -7,7 +7,7 @@
 <meta name="claude:search" content="A multiplayer pixel-art pub where friends walk around a cosy bar, order drinks, chat in speech bubbles, dance and clink glasses. Four minigame stations: darts and a chug race to play against each other, and a perfect-pour challenge and a pub quiz to beat as a team. Warm wood, a crackling fireplace and snowy windows at night; similar to a social hangout game or a party minigame collection.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
-<link rel="stylesheet" href="pub.css">
+<link rel="stylesheet" href="pub.css?v=202612231523">
 </head>
 <body>
 <claude-header>
@@ -95,6 +95,17 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js"></script>
+<div id="loadErr" class="loadErr" hidden>
+  <p><b>The pub didn't open.</b> Your browser may have a mix of old and new files from an update.</p>
+  <p>Refresh the page with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> (on a Mac <kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd>), or close the tab and open the link again.</p>
+  <button type="button" onclick="location.reload()">Refresh</button>
+</div>
+<script>
+  // if the game hasn't started a few seconds after loading, say so instead of showing an empty pub
+  addEventListener('load', function () {
+    setTimeout(function () { if (!window.__pubStarted) document.getElementById('loadErr').hidden = false; }, 6000);
+  });
+</script>
+<script type="module" src="js/main.js?v=202612231523"></script>
 </body>
 </html>

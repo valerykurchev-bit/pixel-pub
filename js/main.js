@@ -1,11 +1,11 @@
-import { W, H, SHIRTS, SKINS, HATS, DRINKS, SPOTS, BLOCKS, makeBackground, drawAmbient, drawLights, drawChar, drawMug, text3, text3w, mulberry } from './art.js';
-import { STATIONS, makeGame, standings } from './games.js';
-import { createNet, clampN, str, roomName } from './net.js';
+import { W, H, SHIRTS, SKINS, HATS, DRINKS, SPOTS, BLOCKS, makeBackground, drawAmbient, drawLights, drawChar, drawMug, text3, text3w, mulberry } from './art.js?v=202612231523';
+import { STATIONS, makeGame, standings } from './games.js?v=202612231523';
+import { createNet, clampN, str, roomName } from './net.js?v=202612231523';
 
 // where anyone can play without a claude.ai account
 const PUBLIC_URL = 'https://valerykurchev-bit.github.io/pixel-pub/';
-import { sfx, unlock, setSong, setListening, SONGS } from './sfx.js';
-import { createNpcs, drawDog } from './npcs.js';
+import { sfx, unlock, setSong, setListening, SONGS } from './sfx.js?v=202612231523';
+import { createNpcs, drawDog } from './npcs.js?v=202612231523';
 
 const $ = (id) => document.getElementById(id);
 const cv = $('cv'), view = $('view'), ctx = cv.getContext('2d');
@@ -746,3 +746,4 @@ function start(saved) {
 }
 window.claude?.hot?.snapshot?.(() => ({ x: Math.round(me.x), y: Math.round(me.y), drink: me.drink, lv: me.lv, bz: me.bz, w: me.w, cc: me.cc }));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+window.__pubStarted = true;   // the page's can't-load message checks this

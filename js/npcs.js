@@ -1,6 +1,6 @@
 // The regulars and the pub dog. They follow a timeline computed from the wall clock, so every
 // player's screen shows them in the same places without sending anything over the network.
-import { SHIRTS, SKINS, HATS, DRINKS, mulberry } from './art.js';
+import { SHIRTS, SKINS, HATS, DRINKS, mulberry } from './art.js?v=202612231523';
 
 const POIS = [
   { x: 28, y: 74, k: 'bar' }, { x: 52, y: 74, k: 'bar' }, { x: 76, y: 74, k: 'bar' }, { x: 100, y: 74, k: 'bar' },

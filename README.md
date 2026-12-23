@@ -71,6 +71,8 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
+Before pushing a change, run `tools/version.sh`. It stamps every file link with a new version, so browsers never mix cached old files with new ones.
+
 | File | What it does |
 |---|---|
 | `index.html`, `pub.css` | Page layout, menus and styles |
