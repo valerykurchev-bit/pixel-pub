@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pixel Pub</title>
+<meta name="claude:search" content="A multiplayer pixel-art pub where friends walk around a cosy bar, order drinks, chat in speech bubbles, dance and clink glasses. Four minigame stations: darts and a chug race to play against each other, and a perfect-pour challenge and a pub quiz to beat as a team. Warm wood, a crackling fireplace and snowy windows at night; similar to a social hangout game or a party minigame collection.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="pub.css">
+</head>
+<body>
+<claude-header>
+  <strong class="brand">Pixel Pub</strong>
+  <span id="count" class="count">Opening the doors…</span>
+  <button id="bInvite" type="button" hidden>Copy invite link</button>
+  <button id="bMusic" type="button" aria-pressed="false">Music off</button>
+  <button id="bProfile" type="button">Your look</button>
+</claude-header>
+
+<main id="app">
+  <section id="stage" aria-label="The pub">
+    <div id="view"><canvas id="cv" tabindex="0" aria-label="Pub floor. Click to walk, or use WASD or the arrow keys."></canvas></div>
+    <div id="pad" role="toolbar" aria-label="Actions">
+      <button id="aUse" type="button"><b>Use</b><small>E</small></button>
+      <button id="aDrink" type="button"><b>Sip</b><small>hold Space</small></button>
+      <button id="aCheers" type="button"><b>Cheers</b><small>C</small></button>
+      <button id="aWave" type="button"><b>Wave</b><small>1</small></button>
+      <button id="aDance" type="button"><b>Dance</b><small>2</small></button>
+      <button id="aChat" type="button"><b>Chat</b><small>Enter</small></button>
+    </div>
+  </section>
+
+  <aside id="side">
+    <h2>In the pub</h2>
+    <ul id="who"></ul>
+    <h2>Chat</h2>
+    <div id="log" aria-live="polite"></div>
+    <form id="chatForm" autocomplete="off">
+      <input id="chatIn" maxlength="120" placeholder="Say something to the room">
+      <button type="submit">Send</button>
+    </form>
+    <p id="roomNote" class="note" hidden></p>
+    <p class="note">Walk up to a table and press Use to play. Darts and the chug race are head to head; the pour and the quiz are team games.</p>
+  </aside>
+</main>
+
+<div id="drinks" class="modal" hidden>
+  <div class="card">
+    <header><h3>What can I get you?</h3><button class="x" data-close type="button" aria-label="Close">×</button></header>
+    <div id="drinkList" class="drinkList"></div>
+    <p class="note">The lemonade and the zero are alcohol-free, and play exactly the same.</p>
+  </div>
+</div>
+
+<div id="panel" class="modal" hidden>
+  <div class="card wide">
+    <header><h3 id="pTitle">Darts</h3><span id="pMode" class="badge">Versus</span><button class="x" data-close type="button" aria-label="Leave the table">×</button></header>
+    <p id="pDesc" class="desc"></p>
+    <ul id="pPlayers" class="players"></ul>
+    <div id="pPlay">
+      <canvas id="gc" width="200" height="120" aria-label="Minigame"></canvas>
+      <div id="quiz" hidden>
+        <div class="qhead"><span id="qNum"></span><span id="qTime"></span></div>
+        <p id="qText"></p>
+        <div id="qOpts" class="qopts"></div>
+      </div>
+    </div>
+    <p id="pStatus" class="status"></p>
+    <div id="pResults" class="results"></div>
+    <div class="row"><button id="pStart" class="go" type="button">Start round</button></div>
+  </div>
+</div>
+
+<div id="intro" class="modal" hidden>
+  <div class="card">
+    <header><h3>Walk into the pub</h3></header>
+    <label for="nick">Your name</label>
+    <input id="nick" maxlength="16" autocomplete="off">
+    <p class="lbl">Shirt</p><div id="swShirt" class="swatches"></div>
+    <p class="lbl">Skin</p><div id="swSkin" class="swatches"></div>
+    <p class="lbl">Hat</p><div id="swHat" class="hats"></div>
+    <canvas id="preview" width="40" height="40" aria-label="Your character"></canvas>
+    <div class="row"><button id="enter" class="go" type="button">Walk in</button></div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
