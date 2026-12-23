@@ -8,6 +8,9 @@ export const STATIONS = [
   { id: 'chug', name: 'Chug race', mode: 'vs', x: 70, y: 142, desc: 'Mash Space or tap as fast as you can to empty your mug first.' },
   { id: 'pour', name: 'Perfect pour', mode: 'coop', x: 136, y: 74, desc: 'Pour five pints to the line, foam included. The team wins with an average of 70 points a pint.' },
   { id: 'quiz', name: 'Pub quiz', mode: 'coop', x: 190, y: 148, desc: 'Six questions, twelve seconds each. The team wins with 60% right answers between you.' },
+  { id: 'pong', name: 'Beer pong', mode: 'vs', x: 136, y: 156, desc: 'Eight balls, six cups. Press once to lock your aim, again to set the power. Most cups wins.' },
+  { id: 'karaoke', name: 'Karaoke', mode: 'coop', x: 256, y: 122, desc: 'Sing along: press Space or tap as each note hits the line. The team wins with 65% of the notes between you.' },
+  { id: 'round', name: 'Remember the round', mode: 'coop', x: 34, y: 162, desc: 'Watch the order, then repeat it with 1 to 4 or by tapping the drinks. Five rounds, each one longer. The team wins with 70% of the drinks right.' },
 ];
 
 // first option is the right one; options are shuffled per round
@@ -236,7 +239,173 @@ function quiz(seed) {
   };
 }
 
+// ---------------------------------------------------------------- beer pong
+function pong(seed, bz) {
+  const r = mulberry(seed);
+  const CUPS = [[150, 60], [162, 53], [162, 67], [174, 46], [174, 60], [174, 74]].map(([x, y]) => ({ x, y, in: false }));
+  const BALLS = 8, sway = 1 + Math.min(100, bz) / 80, ph = r() * 6;
+  const g = { t: 0, stage: 0, aim: 0, pow: 0, balls: 0, cups: 0, fly: null, done: false, flash: '', wait: 0 };
+  const aimY = () => 60 + Math.sin(g.t * 1.6 * sway + ph) * 28;
+  const powX = () => 110 + (Math.sin(g.t * 2.2 + ph * 2) * 0.5 + 0.5) * 80;
+  return {
+    get done() { return g.done; },
+    result: () => ({ s: g.cups * 100 + (g.cups === 6 ? (BALLS - g.balls) * 25 : 0) }),
+    label: (res) => `${Math.min(6, Math.floor(res.s / 100))} cups`,
+    status: () => (g.done ? `You sank ${g.cups} of 6 cups.` : g.stage === 0 ? `Ball ${g.balls + 1} of ${BALLS}. Press to lock your aim.` : 'Now press to set the power.'),
+    update(dt) {
+      if (g.done) return;
+      g.t += dt;
+      if (g.fly) {
+        g.fly.k += dt * 1.6;
+        if (g.fly.k >= 1) {
+          const hit = CUPS.find((c) => !c.in && Math.hypot(c.x - g.fly.tx, c.y - g.fly.ty) < 6);
+          if (hit) { hit.in = true; g.cups++; g.flash = 'SPLASH'; sfx.good(); } else { g.flash = 'MISS'; sfx.bad(); }
+          g.fly = null; g.wait = 0.7;
+        }
+        return;
+      }
+      if (g.wait > 0) { g.wait -= dt; if (g.wait <= 0 && (g.balls >= BALLS || g.cups >= 6)) g.done = true; }
+      if (g.t > 60) g.done = true;
+    },
+    press() {
+      if (g.done || g.fly || g.wait > 0) return;
+      if (g.stage === 0) { g.aim = aimY(); g.stage = 1; sfx.tap(); return; }
+      g.pow = powX(); g.stage = 0; g.balls++;
+      g.fly = { k: 0, tx: g.pow, ty: g.aim + (r() - 0.5) * 4 * sway }; sfx.tap();
+    },
+    draw(c) {
+      c.fillStyle = '#2a190f'; c.fillRect(0, 0, 200, 120);
+      c.fillStyle = '#2f6b3a'; c.fillRect(10, 20, 182, 80); c.fillStyle = '#e9dcb8'; c.fillRect(10, 59, 182, 1); c.fillRect(100, 20, 1, 80);
+      c.fillStyle = '#245530'; c.fillRect(10, 98, 182, 4);
+      for (const cp of CUPS) {
+        c.fillStyle = cp.in ? '#5a2020' : '#d23a3a'; c.beginPath(); c.arc(cp.x, cp.y, 6, 0, 7); c.fill();
+        c.fillStyle = cp.in ? '#3a1515' : '#f2b632'; c.beginPath(); c.arc(cp.x, cp.y, 4, 0, 7); c.fill();
+      }
+      if (!g.done && !g.fly) {
+        const y = g.stage === 0 ? aimY() : g.aim;
+        c.fillStyle = 'rgba(255,255,255,.5)'; for (let x = 24; x < 196; x += 6) c.fillRect(x, Math.round(y), 3, 1);
+        if (g.stage === 1) { const x = Math.round(powX()); c.fillStyle = '#1a100b'; c.fillRect(x - 4, y - 4, 9, 9); c.fillStyle = '#ffffff'; c.fillRect(x - 3, y, 7, 1); c.fillRect(x, y - 3, 1, 7); }
+        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(18, y, 3, 0, 7); c.fill();
+      }
+      if (g.fly) {
+        const k = g.fly.k, x = 18 + (g.fly.tx - 18) * k, y = g.aim + (g.fly.ty - g.aim) * k - Math.sin(k * Math.PI) * 30;
+        c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(x - 2, g.aim + (g.fly.ty - g.aim) * k, 4, 2);
+        c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, y, 3, 0, 7); c.fill();
+      }
+      text3(c, `CUPS ${g.cups}`, 6, 6, '#f2a33a', 2);
+      for (let i = 0; i < BALLS; i++) { c.fillStyle = i < g.balls ? '#5a3720' : '#ffffff'; c.fillRect(120 + i * 9, 8, 6, 6); }
+      if (g.wait > 0) text3(c, g.flash, 100 - text3w(g.flash, 2) / 2, 106, g.flash === 'MISS' ? '#ff5470' : '#7fd36b', 2);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- karaoke (coop rhythm)
+const KNOTES = [60, 62, 64, 65, 67, 69, 71, 72];
+function karaoke(seed) {
+  const r = mulberry(seed), BEAT = 60 / 104, N = 24, LINE = 40, SPEED = 70;
+  const notes = []; let b = 4;
+  for (let i = 0; i < N; i++) { notes.push({ t: b * BEAT, p: (r() * KNOTES.length) | 0, hit: null }); b += [1, 1, 0.5, 1.5, 2][(r() * 5) | 0]; }
+  const end = notes[N - 1].t + 2;
+  const g = { t: 0, s: 0, n: 0, done: false, flash: '', fT: 0, combo: 0 };
+  const judge = (n, j) => { n.hit = j; g.flash = j === 100 ? 'PERFECT' : j ? 'GOOD' : 'MISS'; g.fT = 0.5; };
+  return {
+    get done() { return g.done; },
+    result: () => ({ s: g.s }),
+    label: (res) => `${Math.round(res.s / 24)}%`,
+    status: () => (g.done ? `You hit ${g.n} of ${N} notes.` : 'Press Space or tap as each note hits the line. Mashing costs points!'),
+    update(dt) {
+      if (g.done) return;
+      g.t += dt; g.fT -= dt;
+      for (const n of notes) if (n.hit === null && g.t - n.t > 0.2) { judge(n, 0); g.combo = 0; }
+      if (g.t > end) g.done = true;
+    },
+    press() {
+      if (g.done) return;
+      const n = notes.find((x) => x.hit === null && Math.abs(x.t - g.t) < 0.2);
+      if (!n) { g.s = Math.max(0, g.s - 30); g.combo = 0; g.flash = 'OFF BEAT'; g.fT = 0.4; sfx.tap(); return; }   // no mashing
+      const d = Math.abs(n.t - g.t), j = d < 0.08 ? 100 : 60;
+      judge(n, j); g.s += j; g.n++; g.combo++; sfx.note(KNOTES[n.p]);
+    },
+    draw(c) {
+      c.fillStyle = '#1c1024'; c.fillRect(0, 0, 200, 120);
+      for (let i = 0; i < 6; i++) { c.fillStyle = `rgba(255,${80 + i * 30},160,${0.05 + 0.03 * Math.sin(g.t * 3 + i)})`; c.fillRect(0, 20 + i * 14, 200, 14); }
+      c.fillStyle = '#3a2848'; c.fillRect(0, 100, 200, 20);
+      c.fillStyle = '#f6e7c8'; c.fillRect(LINE, 18, 2, 82);
+      for (const n of notes) {
+        const x = LINE + (n.t - g.t) * SPEED, y = 90 - n.p * 9;
+        if (x < -10 || x > 210) continue;
+        if (n.hit) { c.fillStyle = n.hit === 100 ? '#7fd36b' : '#f2c230'; c.globalAlpha = 0.4; }
+        else c.fillStyle = n.hit === 0 ? '#5a4060' : '#ff7ab0';
+        c.fillRect(Math.round(x) - 4, y, 9, 6); c.fillRect(Math.round(x) + 4, y - 6, 1, 7); c.globalAlpha = 1;
+      }
+      text3(c, `${g.s}`, 194 - text3w(`${g.s}`, 2), 6, '#f2a33a', 2);
+      if (g.combo > 2) text3(c, `COMBO ${g.combo}`, 6, 6, '#7fd36b', 1);
+      if (g.fT > 0) text3(c, g.flash, 100 - text3w(g.flash, 2) / 2, 106, g.flash === 'MISS' || g.flash === 'OFF BEAT' ? '#ff5470' : '#7fd36b', 2);
+      c.fillStyle = '#9aa0a8'; c.fillRect(LINE - 2, 100, 6, 4); c.fillRect(LINE, 104, 2, 12);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- remember the round (coop memory)
+// four drinks that are easy to tell apart: golden lager, dark stout, red cherry beer, green lime soda
+const ROUND_DRINKS = [['#f2b632', '#fff6dc'], ['#2b1608', '#ead7b0'], ['#c0283a', '#ffd6dc'], ['#5fbf3a', '#eaffd8']];
+function bigMug(c, x, y, d, k) {
+  const [beer, foam] = ROUND_DRINKS[d];
+  c.fillStyle = 'rgba(220,235,255,.55)'; c.fillRect(x, y, 5 * k, 8 * k); c.fillRect(x + 5 * k, y + 2 * k, k, 4 * k);
+  c.fillStyle = beer; c.fillRect(x + k, y + 2 * k, 3 * k, 5 * k);
+  c.fillStyle = foam; c.fillRect(x, y, 5 * k, 2 * k);
+}
+function round(seed) {
+  const r = mulberry(seed), LENS = [3, 4, 5, 6, 7];
+  const orders = LENS.map((n) => Array.from({ length: n }, () => (r() * 4) | 0));
+  const g = { i: 0, phase: 'show', t: 0, got: [], right: 0, done: false, flash: '', wait: 0 };
+  const SHOW = 0.75;
+  const slot = (k, n) => 100 - (n * 22) / 2 + k * 22 + 4;
+  return {
+    get done() { return g.done; },
+    result: () => ({ s: g.right * 40, c: g.right }),
+    label: (res) => `${Math.round(res.s / 40)} / 25 drinks`,
+    status: () => (g.done ? `You remembered ${g.right} of 25 drinks.` : g.phase === 'show' ? `Round ${g.i + 1} of 5: watch the order…` : 'Your turn: press 1 to 4, or tap the drinks below.'),
+    update(dt) {
+      if (g.done) return;
+      g.t += dt;
+      if (g.wait > 0) { g.wait -= dt; if (g.wait <= 0) { g.i++; g.got = []; g.t = 0; g.phase = 'show'; if (g.i >= 5) g.done = true; } return; }
+      if (g.phase === 'show' && g.t > orders[g.i].length * SHOW + 0.4) { g.phase = 'input'; g.t = 0; sfx.beep(); }
+      if (g.phase === 'input' && g.t > 8 + orders[g.i].length) { g.flash = 'TOO SLOW'; g.wait = 1; sfx.bad(); }
+    },
+    key(k) {
+      if (g.done || g.phase !== 'input' || g.wait > 0) return;
+      const o = orders[g.i], ok = o[g.got.length] === k;
+      g.got.push({ k, ok }); if (ok) { g.right++; sfx.tap(); } else sfx.bad();
+      if (g.got.length >= o.length) { const all = g.got.every((x) => x.ok); g.flash = all ? 'PERFECT ROUND' : `${g.got.filter((x) => x.ok).length} OF ${o.length}`; g.wait = 1.1; if (all) sfx.good(); }
+    },
+    press(x, y) { if (y > 92 && x != null) { const k = Math.floor((x - 36) / 34); if (k >= 0 && k < 4) this.key(k); } },
+    draw(c) {
+      c.fillStyle = '#2a190f'; c.fillRect(0, 0, 200, 120);
+      c.fillStyle = '#5a3720'; c.fillRect(0, 74, 200, 6);
+      const o = orders[Math.min(4, g.i)];
+      text3(c, `ROUND ${Math.min(5, g.i + 1)}/5`, 6, 6, '#f2a33a', 2);
+      text3(c, `${g.right}`, 194 - text3w(`${g.right}`, 2), 6, '#f2a33a', 2);
+      if (g.phase === 'show' && !g.done) {
+        const k = Math.floor(g.t / SHOW), on = g.t % SHOW < SHOW * 0.75;
+        for (let j = 0; j < o.length; j++) { c.fillStyle = j < k || (j === k && on) ? '#f2a33a' : '#4a2d18'; c.fillRect(slot(j, o.length) + 2, 66, 8, 3); }
+        if (k < o.length && on) bigMug(c, 91, 30, o[k], 3);
+      } else {
+        for (let j = 0; j < o.length; j++) { const x = slot(j, o.length); const gg = g.got[j]; if (gg) bigMug(c, x - 2, 52, gg.k, 2); c.fillStyle = gg ? (gg.ok ? '#7fd36b' : '#ff5470') : '#4a2d18'; c.fillRect(x - 3, 70, 14, 2); }
+        if (g.wait > 0) text3(c, g.flash, 100 - text3w(g.flash, 2) / 2, 30, g.flash.startsWith('PERFECT') ? '#7fd36b' : '#f2c230', 2);
+      }
+      for (let k = 0; k < 4; k++) {
+        const x = 36 + k * 34; c.fillStyle = '#3a2418'; c.fillRect(x, 92, 30, 24);
+        bigMug(c, x + 6, 96, k, 2); text3(c, String(k + 1), x + 23, 96, '#f2a33a', 1);
+      }
+    },
+  };
+}
+
 export function makeGame(kind, seed, me) {
+  if (kind === 'pong') return pong(seed, me.bz);
+  if (kind === 'karaoke') return karaoke(seed);
+  if (kind === 'round') return round(seed);
   if (kind === 'darts') return darts(seed, me.bz);
   if (kind === 'chug') return chug(seed, me.bz, me.drink);
   if (kind === 'pour') return pour(seed);
@@ -253,6 +422,14 @@ export function standings(st, results, playing) {
   if (st.id === 'pour') {
     const total = results.reduce((a, r) => a + r.res.s, 0), goal = 350 * n;
     return { sorted: [...results].sort((a, b) => b.res.s - a.res.s), team: { total, goal, max: 500 * n, label: `${total} of ${goal} points needed`, win: total >= goal } };
+  }
+  if (st.id === 'karaoke') {
+    const total = results.reduce((a, r) => a + r.res.s, 0), max = 2400 * n, goal = Math.ceil(max * 0.65);
+    return { sorted: [...results].sort((a, b) => b.res.s - a.res.s), team: { total, goal, max, label: `${Math.round((total / max) * 100)}% of the notes, 65% needed`, win: total >= goal } };
+  }
+  if (st.id === 'round') {
+    const total = results.reduce((a, r) => a + Math.round(r.res.s / 40), 0), max = 25 * n, goal = Math.ceil(max * 0.7);
+    return { sorted: [...results].sort((a, b) => b.res.s - a.res.s), team: { total, goal, max, label: `${total} drinks right, ${goal} needed`, win: total >= goal } };
   }
   const right = results.reduce((a, r) => a + (r.res.c || 0), 0), goal = Math.ceil(6 * n * 0.6);
   return { sorted: [...results].sort((a, b) => b.res.s - a.res.s), team: { total: right, goal, max: 6 * n, label: `${right} right, ${goal} needed`, win: right >= goal } };

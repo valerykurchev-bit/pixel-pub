@@ -120,10 +120,14 @@ export const BLOCKS = [
   { x0: 214, y0: 98, x1: 232, y1: 124 }, // quiz chalkboard
   { x0: 12, y0: 102, x1: 28, y1: 122 },  // chug sign
   { x0: 294, y0: 136, x1: 320, y1: 172 },// jukebox
+  { x0: 110, y0: 160, x1: 164, y1: 176 },// beer pong table
+  { x0: 246, y0: 104, x1: 268, y1: 116 },// karaoke stage
+  { x0: 10, y0: 144, x1: 30, y1: 158 },  // orders chalkboard
   { x0: 0, y0: 0, x1: 4, y1: 180 }, { x0: 316, y0: 0, x1: 320, y1: 180 }, { x0: 0, y0: 176, x1: 320, y1: 180 },
 ];
 export const LIGHTS = [
   { x: 40, y: 54, r: 46 }, { x: 110, y: 54, r: 46 }, { x: 70, y: 118, r: 58 }, { x: 190, y: 122, r: 52 }, { x: 290, y: 60, r: 44 },
+  { x: 137, y: 160, r: 40 }, { x: 257, y: 108, r: 34 }, { x: 24, y: 150, r: 30 },
 ];
 export const FIRE = { x: 218, y: 50 };
 
@@ -203,6 +207,19 @@ export function makeBackground() {
   R(g, 296, 136, 20, 34, '#7a2b2f'); R(g, 298, 138, 16, 10, '#f2c230'); R(g, 296, 136, 20, 3, '#a8424a');
   R(g, 299, 150, 14, 10, '#1a100b'); for (let x = 300; x < 312; x += 3) R(g, x, 151, 2, 8, '#3a2a20');
   R(g, 296, 168, 20, 2, '#2a190f');
+  // beer pong table with two triangles of cups
+  R(g, 112, 162, 50, 8, '#2f6b3a'); R(g, 112, 162, 50, 1, '#3f8a4c'); R(g, 136, 162, 1, 8, '#e9dcb8'); R(g, 112, 170, 50, 2, '#1f4527');
+  for (const lx of [114, 158]) R(g, lx, 172, 2, 4, '#4a2d18');
+  for (const [cx, cy] of [[115, 164], [118, 163], [118, 166], [157, 164], [154, 163], [154, 166]]) { R(g, cx, cy, 2, 2, '#d23a3a'); R(g, cx, cy, 2, 1, '#f08080'); }
+  R(g, 128, 153, 18, 7, '#1c0f0c'); text3(g, 'PONG', 129, 154, '#7fd36b');
+  // karaoke stage and mic stand
+  R(g, 244, 108, 26, 6, '#5a2c6a'); R(g, 244, 108, 26, 1, '#7a4a8a'); R(g, 244, 114, 26, 2, '#2a1530');
+  R(g, 256, 96, 1, 12, '#9aa0a8'); R(g, 254, 107, 5, 1, '#9aa0a8'); R(g, 255, 94, 3, 3, '#3a3a40');
+  R(g, 240, 90, 34, 7, '#1c0f0c'); text3(g, 'KARAOKE', 242, 91, '#ff7ab0');
+  // orders chalkboard
+  R(g, 10, 140, 20, 18, '#5a3720'); R(g, 12, 142, 16, 12, '#1d2b22'); text3(g, 'ORDR', 12, 143, '#e8e0c8');
+  for (let i = 0; i < 3; i++) R(g, 14, 149 + i * 2, 4 + i * 3, 1, '#8aa090');
+  R(g, 12, 158, 2, 4, '#4a2d18'); R(g, 26, 158, 2, 4, '#4a2d18');
   // hanging lamps
   for (const l of [40, 110, 290]) R(g, l, 0, 1, 4, '#1a100b');
   return c;

@@ -89,6 +89,9 @@ claude-header button{min-height:40px;padding:6px 12px;font-size:15px}
 .count b{color:#7bd88f;font-weight:normal}
 
 .lbl{margin:10px 0 4px;color:var(--dim);font-size:15px}
+.err{color:#ff8a8a;margin:6px 0 0;font-size:14px}
+#who li.you-row{cursor:pointer}
+#who li.you-row:hover .you{text-decoration:underline}
 label{display:block;margin-bottom:4px;color:var(--dim);font-size:15px}
 .swatches,.hats{display:flex;flex-wrap:wrap;gap:6px}
 .swatches button{width:40px;height:40px;min-height:40px;padding:0;border-radius:6px}

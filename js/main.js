@@ -16,11 +16,10 @@ const rnd = mulberry(7);
 const net = createNet();
 
 // ---------------------------------------------------------------- me
-const NAMES = ['Mart', 'Liisa', 'Kolja', 'Dima', 'Kerli', 'Siim', 'Lena', 'Priit', 'Vova', 'Anu', 'Toomas', 'Masha'];
 let profile = null;
 try { profile = JSON.parse(localStorage.getItem('pixelpub.profile') || 'null'); } catch (e) {}
 const me = {
-  nm: profile?.nm || NAMES[(Math.random() * NAMES.length) | 0],
+  nm: str(profile?.nm, 16) || '',
   col: clampN(profile?.col, 0, SHIRTS.length - 1, (Math.random() * SHIRTS.length) | 0),
   skin: clampN(profile?.skin, 0, SKINS.length - 1, 0),
   hat: clampN(profile?.hat, 0, HATS.length - 1, 0),
@@ -30,7 +29,7 @@ const me = {
   st: null, g: null, r: null,
   jb: { s: -1, at: 0, by: '' },   // what the pub's jukebox plays: the newest pick anyone in the pub knows of
 };
-const local = { chT: -1e9, waveUntil: 0, sipSound: 0, target: null, sent: {}, entered: !!profile };
+const local = { chT: -1e9, waveUntil: 0, sipSound: 0, target: null, sent: {}, entered: !!(profile && me.nm) };
 
 function publishAll() {
   // a newcomer stays invisible to others (no name) until they walk in
@@ -79,6 +78,7 @@ function syncPeers(now) {
     if (p.sayN !== r.sayN) { r.sayN = p.sayN; if (p.sayTxt) { r.sayAt = now; r.sayTxt = p.sayTxt; logLine(p.nm, p.col, p.sayTxt); sfx.chat(); } }
     if (p.ch !== r.chN) { r.chN = p.ch; r.chAt = now; }
     if (p.emoN !== r.emoN) { r.emoN = p.emoN; r.emoAt = now; }
+    if (r.nm !== p.nm) logLine('', 0, `${r.nm} is now called ${p.nm}.`, true);
     r.p = p; r.nm = p.nm;
   }
   for (const [peer, r] of rem) if (!seen.has(peer)) { logLine('', 0, `${r.nm} left.`, true); rem.delete(peer); }
@@ -99,7 +99,7 @@ const typing = (e) => e.target && (e.target.tagName === 'INPUT' || e.target.tagN
 addEventListener('keydown', (e) => {
   unlock();
   if (typing(e)) { if (e.key === 'Escape') e.target.blur(); return; }
-  if (!$('intro').hidden) return;
+  if (!$('intro').hidden) { if (e.key === 'Escape') closeIntro(); return; }
   const k = e.key.toLowerCase();
   if (!$('panel').hidden) { panelKey(e, true); return; }
   if (!$('drinks').hidden) { if (k === 'escape') closeModal('drinks'); return; }
@@ -268,7 +268,7 @@ for (const m of document.querySelectorAll('.modal')) {
 const sess = { st: null, gid: null, game: null, phase: 'idle', t: 0, settled: null };
 const gc = $('gc'), gctx = gc.getContext('2d');
 const validG = (g, st) => g && typeof g === 'object' && g.s === st.id && typeof g.id === 'string' && g.id.length < 24 && Number.isFinite(g.seed) && Number.isFinite(g.at) ? g : null;
-const validR = (r, gid) => r && typeof r === 'object' && r.g === gid && Number.isFinite(r.s) ? { s: clampN(r.s, 0, 1e6, 0), c: clampN(r.c, 0, 6, 0), ms: clampN(r.ms, 0, 60000, 0) } : null;
+const validR = (r, gid) => r && typeof r === 'object' && r.g === gid && Number.isFinite(r.s) ? { s: clampN(r.s, 0, 1e6, 0), c: clampN(r.c, 0, 25, 0), ms: clampN(r.ms, 0, 60000, 0) } : null;
 
 function tablePlayers(st) {
   const list = [{ peer: net.myPeer, me: true, nm: me.nm, col: me.col, g: me.g, r: me.r }];
@@ -304,7 +304,11 @@ function panelKey(e, down) {
   if (k === ' ') { e.preventDefault(); if (down && !e.repeat) sess.game.press(); else if (!down) sess.game.release?.(); }
   if (down && /^[1-4]$/.test(k) && sess.game.key) sess.game.key(+k - 1);
 }
-gc.addEventListener('pointerdown', (e) => { e.preventDefault(); unlock(); gc.setPointerCapture?.(e.pointerId); if (sess.phase === 'play') sess.game?.press(); });
+gc.addEventListener('pointerdown', (e) => {
+  e.preventDefault(); unlock(); gc.setPointerCapture?.(e.pointerId);
+  const r = gc.getBoundingClientRect();
+  if (sess.phase === 'play') sess.game?.press(((e.clientX - r.left) / r.width) * 200, ((e.clientY - r.top) / r.height) * 120);
+});
 for (const ev of ['pointerup', 'pointercancel']) gc.addEventListener(ev, () => { if (sess.phase === 'play') sess.game?.release?.(); });
 
 function updateTable(dt) {
@@ -417,20 +421,48 @@ function drawPreview() {
   c.fillStyle = '#3a2418'; c.fillRect(0, 30, 40, 10);
   drawChar(c, 20, 34, { col: me.col, skin: me.skin, hat: me.hat, dir: 0, drink: 'lager', lv: 1 }, 0);
 }
+let introSaved = null;   // look before editing, restored on cancel
 function openIntro() {
-  $('nick').value = me.nm; swatches($('swShirt'), SHIRTS, 'col'); swatches($('swSkin'), SKINS, 'skin'); hats(); drawPreview();
-  $('intro').hidden = false; $('nick').focus();
+  const again = local.entered;
+  introSaved = { col: me.col, skin: me.skin, hat: me.hat };
+  $('introTitle').textContent = again ? 'Change your name and look' : 'Welcome! What\'s your name?';
+  $('enter').textContent = again ? 'Save' : 'Walk in';
+  $('introX').hidden = !again;
+  $('nick').value = me.nm; $('nickErr').hidden = true;
+  swatches($('swShirt'), SHIRTS, 'col'); swatches($('swSkin'), SKINS, 'skin'); hats(); drawPreview();
+  $('intro').hidden = false; $('nick').focus(); $('nick').select();
+}
+function closeIntro() {
+  if (!local.entered) return;
+  if (introSaved) Object.assign(me, introSaved);
+  $('intro').hidden = true; cv.focus({ preventScroll: true });
+}
+const cleanName = (v) => str(v, 16).replace(/\s+/g, ' ').trim();
+function nameError(nm) {
+  if (!nm) return 'Please type a name, so your friends know who you are.';
+  const low = nm.toLowerCase();
+  for (const [, r] of rem) if (r.p && r.p.nm.toLowerCase() === low) return `Someone in this pub is already called ${r.p.nm}. Try another name.`;
+  return '';
 }
 $('enter').addEventListener('click', () => {
   unlock();
-  me.nm = str($('nick').value.trim(), 16) || me.nm;
+  const nm = cleanName($('nick').value), err = nameError(nm);
+  if (err) { $('nickErr').textContent = err; $('nickErr').hidden = false; $('nick').focus(); return; }
+  const old = me.nm, first = !local.entered;
+  me.nm = nm; introSaved = null;
   try { localStorage.setItem('pixelpub.profile', JSON.stringify({ nm: me.nm, col: me.col, skin: me.skin, hat: me.hat })); } catch (e) {}
-  publish({ nm: me.nm, col: me.col, skin: me.skin, hat: me.hat });
   local.entered = true;
+  publish({ nm: me.nm, col: me.col, skin: me.skin, hat: me.hat });
   $('intro').hidden = true; cv.focus({ preventScroll: true });
+  if (first) toast(`Welcome to the Pixel Pub, ${me.nm}!`, 3);
+  else if (old !== me.nm) { logLine('', 0, `You are now called ${me.nm}.`, true); toast(`You are now called ${me.nm}.`); }
 });
-$('nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('enter').click(); });
+$('nick').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('enter').click(); else if (e.key === 'Escape') closeIntro(); });
+$('nick').addEventListener('input', () => { $('nickErr').hidden = true; });
+$('introX').addEventListener('click', closeIntro);
 $('bProfile').addEventListener('click', openIntro);
+// the sidebar is rebuilt often, so listen on the list itself
+$('who').addEventListener('pointerdown', (e) => { if (e.target.closest('.you-row')) openIntro(); });
 
 // ---------------------------------------------------------------- movement
 const blocked = (x, y) => BLOCKS.some((b) => x >= b.x0 - 3 && x < b.x1 + 3 && y >= b.y0 && y < b.y1 + 2);
@@ -654,10 +686,11 @@ function sidebar() {
   for (const r of rows) {
     const li = document.createElement('li');
     const d = document.createElement('span'); d.className = 'dot'; d.style.background = SHIRTS[r.col];
-    const n = document.createElement('span'); n.textContent = r.you ? `${r.nm} (you)` : r.nm; if (r.you) n.className = 'you';
+    const n = document.createElement('span'); n.textContent = r.you ? (r.nm ? `${r.nm} (you)` : 'You') : r.nm; if (r.you) n.className = 'you';
     const st = STATIONS.find((s) => s.id === r.st);
     const m = document.createElement('span'); m.className = 'meta';
     m.textContent = [st ? `at ${st.name}` : r.dr ? DRINKS[r.dr].name : '', r.cc ? `${r.cc} cheer${r.cc === 1 ? '' : 's'}` : '', r.w ? `${r.w} win${r.w === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
+    if (r.you) { li.className = 'you-row'; li.title = 'Change your name and look'; }
     li.append(d, n, m); ul.append(li);
   }
   const cnt = $('count');
@@ -706,7 +739,8 @@ function start(saved) {
   if (local.entered) local.sent.nm = JSON.stringify(me.nm);
   net.init();
   logLine('', 0, 'You walked into the Pixel Pub.', true);
-  if (!profile) openIntro();
+  if (!local.entered) openIntro();
+  else toast(`Welcome back, ${me.nm}! Change your name with Name & look.`, 3.5);
   sidebar();
   requestAnimationFrame(frame);
 }

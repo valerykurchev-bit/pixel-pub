@@ -38,6 +38,7 @@ export const sfx = {
   win() { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.18, 'square', 0.2, i * 0.1)); },
   beep() { tone(880, 0.08, 'square', 0.15); },
   chat() { tone(1200, 0.05, 'sine', 0.12); },
+  note(n) { tone(440 * 2 ** ((n + 12 - 69) / 12), 0.25, 'triangle', 0.22); tone(440 * 2 ** ((n - 69) / 12), 0.25, 'square', 0.05); },
 };
 
 // The jukebox. Songs are MIDI note numbers: four chords (one per bar) and a melody of sixteen
