@@ -82,6 +82,11 @@ claude-header button{min-height:40px;padding:6px 12px;font-size:15px}
 .drinkList button{display:flex;align-items:center;gap:10px;text-align:left}
 .drinkList canvas{width:24px;height:32px;image-rendering:pixelated;flex:none}
 .drinkList small{display:block;color:var(--dim);font-size:13px}
+.songList{display:grid;gap:8px}
+.songList button{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left}
+.songList small{color:var(--dim);font-size:13px}
+.songList button[aria-current=true]{border-color:var(--beer);color:var(--beer)}
+.count b{color:#7bd88f;font-weight:normal}
 
 .lbl{margin:10px 0 4px;color:var(--dim);font-size:15px}
 label{display:block;margin-bottom:4px;color:var(--dim);font-size:15px}

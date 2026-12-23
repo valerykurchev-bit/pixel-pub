@@ -4,7 +4,7 @@ import { createNet, clampN, str, roomName } from './net.js';
 
 // where anyone can play without a claude.ai account
 const PUBLIC_URL = 'https://valerykurchev-bit.github.io/pixel-pub/';
-import { sfx, unlock, setMusic } from './sfx.js';
+import { sfx, unlock, setSong, setListening, SONGS } from './sfx.js';
 import { createNpcs, drawDog } from './npcs.js';
 
 const $ = (id) => document.getElementById(id);
@@ -28,6 +28,7 @@ const me = {
   drink: null, lv: 0, bz: 0, sipping: false,
   say: { n: 0, txt: '' }, emo: { n: 0, k: '' }, ch: 0, cc: 0, w: 0,
   st: null, g: null, r: null,
+  jb: { s: -1, at: 0, by: '' },   // what the pub's jukebox plays: the newest pick anyone in the pub knows of
 };
 const local = { chT: -1e9, waveUntil: 0, sipSound: 0, target: null, sent: {}, entered: !!profile };
 
@@ -35,7 +36,7 @@ function publishAll() {
   // a newcomer stays invisible to others (no name) until they walk in
   net.set({ nm: local.entered ? me.nm : null, col: me.col, skin: me.skin, hat: me.hat, x: Math.round(me.x), y: Math.round(me.y), dir: me.dir, mv: me.moving,
     dr: me.drink, lv: Math.round(me.lv * 20) / 20, bz: Math.round(me.bz), sp: me.sipping, say: me.say, emo: me.emo, ch: me.ch, cc: me.cc, w: me.w,
-    st: me.st, g: me.g, r: me.r });
+    st: me.st, g: me.g, r: me.r, jb: me.jb });
 }
 // send only what changed since last time
 function publish(fields) {
@@ -63,6 +64,7 @@ function readPeer(o) {
     sayN: clampN(p.say?.n, 0, 1e9, 0), sayTxt: str(p.say?.txt, 120), emoK: str(p.emo?.k, 8), emoN: clampN(p.emo?.n, 0, 1e9, 0),
     ch: clampN(p.ch, 0, 1e9, 0), cc: clampN(p.cc, 0, 1e6, 0) | 0, w: clampN(p.w, 0, 1e6, 0) | 0, st: typeof p.st === 'string' ? p.st : null,
     g: p.g, r: p.r,
+    jb: p.jb && Number.isInteger(p.jb.s) && p.jb.s >= -1 && p.jb.s < SONGS.length && Number.isFinite(p.jb.at) ? { s: p.jb.s, at: Math.min(p.jb.at, Date.now() + 5000), by: str(p.jb.by, 16) } : null,
   };
 }
 function syncPeers(now) {
@@ -80,6 +82,15 @@ function syncPeers(now) {
     r.p = p; r.nm = p.nm;
   }
   for (const [peer, r] of rem) if (!seen.has(peer)) { logLine('', 0, `${r.nm} left.`, true); rem.delete(peer); }
+  // follow the newest jukebox pick, and pass it on so it keeps playing after the picker leaves
+  let newest = null;
+  for (const [, r] of rem) if (r.p?.jb && r.p.jb.at > me.jb.at && (!newest || r.p.jb.at > newest.at)) newest = r.p.jb;
+  if (newest) {
+    me.jb = newest; publish({ jb: me.jb }); setSong(me.jb.s, me.jb.at); jukeboxUi();
+    const song = SONGS[me.jb.s];
+    logLine('', 0, song ? `${me.jb.by || 'Someone'} put on "${song.name}" at the jukebox.` : `${me.jb.by || 'Someone'} stopped the jukebox.`, true);
+    if (song && !musicOn) toast(`"${song.name}" is playing. Press Music to hear it.`, 3);
+  }
 }
 
 // ---------------------------------------------------------------- input
@@ -92,6 +103,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   if (!$('panel').hidden) { panelKey(e, true); return; }
   if (!$('drinks').hidden) { if (k === 'escape') closeModal('drinks'); return; }
+  if (!$('jukebox').hidden) { if (k === 'escape') closeModal('jukebox'); return; }
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
   keys.add(k);
   if (k === 'e') use();
@@ -118,7 +130,7 @@ cv.addEventListener('pointerdown', (e) => {
   const st = STATIONS.find((s) => Math.hypot(s.x - wx, s.y - 10 - wy) < 22);
   if (st) { walkTo(st.x, st.y, st.id); return; }
   if (wx < 154 && wy < 70) { walkTo(Math.max(16, Math.min(118, wx)), 72, 'bar'); return; }
-  if (wx > 292 && wy > 134) { walkTo(304, 174, 'jukebox'); return; }
+  if (wx > 292 && wy > 134) { walkTo(288, 168, 'jukebox'); return; }
   walkTo(wx, Math.max(64, wy + 4));
 });
 
@@ -150,7 +162,7 @@ function nearby() {
   for (const s of STATIONS) if (Math.hypot(s.x - me.x, s.y - me.y) < 16) return { kind: 'station', st: s, label: `Play ${s.name}` };
   const b = SPOTS.bar;
   if (me.x >= b.x0 && me.x <= b.x1 && me.y >= b.y0 && me.y <= b.y1) return { kind: 'bar', label: me.drink && me.lv > 0 ? 'Order another drink' : 'Order a drink' };
-  if (Math.hypot(SPOTS.jukebox.x - me.x, SPOTS.jukebox.y - me.y) < 18) return { kind: 'jukebox', label: musicOn ? 'Jukebox: stop the music' : 'Jukebox: play some music' };
+  if (Math.hypot(SPOTS.jukebox.x - me.x, SPOTS.jukebox.y - me.y) < 18) return { kind: 'jukebox', label: 'Jukebox: pick a song' };
   let best = null, bd = 14;
   for (const c of crowd) { const d = Math.hypot(c.x - me.x, c.y - me.y); if (d < bd) { bd = d; best = c; } }
   if (best) return { kind: 'npc', npc: best, label: best.dog ? 'Pet Muki' : `Talk to ${best.nm}` };
@@ -160,7 +172,7 @@ function use(what) {
   const n = what ? (what === 'bar' ? { kind: 'bar' } : what === 'jukebox' ? { kind: 'jukebox' } : { kind: 'station', st: STATIONS.find((s) => s.id === what) }) : nearby();
   if (!n) { toast('Walk up to the bar, a table or the jukebox.'); return; }
   if (n.kind === 'bar') openDrinks();
-  else if (n.kind === 'jukebox') toggleMusic();
+  else if (n.kind === 'jukebox') openJukebox();
   else if (n.kind === 'npc') {
     const t = performance.now() / 1000;
     npcs.talk(n.npc, t);
@@ -188,14 +200,43 @@ function cheers() {
 function wave() { me.emo = { n: me.emo.n + 1, k: 'wave' }; local.waveUntil = performance.now() / 1000 + 2; publish({ emo: me.emo }); }
 function dance() { me.emo = { n: me.emo.n + 1, k: me.emo.k === 'dance' ? '' : 'dance' }; publish({ emo: me.emo }); }
 
+// the music: the pub shares one jukebox (me.jb); each player only chooses whether to listen
 let musicOn = false;
-function toggleMusic() {
-  musicOn = setMusic(!musicOn);
+function setMusicOn(on) {
+  musicOn = setListening(on);
   $('bMusic').textContent = musicOn ? 'Music on' : 'Music off';
   $('bMusic').setAttribute('aria-pressed', String(musicOn));
-  toast(musicOn ? 'The jukebox starts playing (just for you).' : 'Music off.');
+}
+function toggleMusic() {
+  setMusicOn(!musicOn);
+  if (!musicOn) toast('Music off, just for you.');
+  else if (SONGS[me.jb.s]) toast(`Now playing: "${SONGS[me.jb.s].name}".`);
+  else toast('The jukebox is quiet. Walk over to it to pick a song.', 3);
 }
 $('bMusic').addEventListener('click', toggleMusic);
+function pickSong(s) {
+  me.jb = { s, at: Date.now(), by: me.nm }; publish({ jb: me.jb }); setSong(s, me.jb.at);
+  if (s >= 0 && !musicOn) setMusicOn(true);
+  logLine('', 0, s >= 0 ? `You put on "${SONGS[s].name}".` : 'You stopped the jukebox.', true);
+  sfx.thunk(); closeModal('jukebox');
+}
+function jukeboxUi() {
+  const song = SONGS[me.jb.s];
+  $('jbNow').textContent = song ? `Now playing: "${song.name}"${me.jb.by ? `, picked by ${me.jb.by}` : ''}.` : 'Nothing is playing. Pick a song for the pub.';
+  for (const b of $('songList').querySelectorAll('button')) b.setAttribute('aria-current', String(Number(b.dataset.s) === me.jb.s && me.jb.s >= 0));
+}
+function openJukebox() {
+  const list = $('songList');
+  if (!list.children.length) {
+    [...SONGS.map((sg, i) => [i, sg.name, sg.note]), [-1, 'Stop the music', 'Silence for everyone']].forEach(([i, name, note]) => {
+      const b = document.createElement('button'); b.type = 'button'; b.dataset.s = i;
+      const t = document.createElement('span'); t.textContent = name;
+      const n = document.createElement('small'); n.textContent = note;
+      b.append(t, n); b.addEventListener('click', () => pickSong(i)); list.append(b);
+    });
+  }
+  jukeboxUi(); $('jukebox').hidden = false; list.querySelector('button')?.focus();
+}
 
 // ---------------------------------------------------------------- bartender + drinks
 const tender = { x: 80, tx: 80, busy: 0, wait: 0 };
@@ -467,7 +508,12 @@ function move(dt, t) {
   let moved = false;
   if (!blocked(nx, me.y)) { me.x = nx; moved = true; }
   if (!blocked(me.x, ny)) { me.y = ny; moved = true; }
-  if (!moved && local.target) local.target = null;
+  if (!moved && local.target) {
+    // stuck right next to where we were heading (the jukebox's front edge, say): still use it
+    const tg = local.target, end = tg.path[tg.path.length - 1];
+    local.target = null;
+    if (tg.use && end && tg.path.length <= 2 && Math.hypot(end.x - me.x, end.y - me.y) < 10) use(tg.use);
+  }
   me.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 2 : 3) : (dy < 0 ? 1 : 0);
   if (me.emo.k === 'dance') { me.emo = { n: me.emo.n + 1, k: '' }; }
 }
@@ -614,7 +660,13 @@ function sidebar() {
     m.textContent = [st ? `at ${st.name}` : r.dr ? DRINKS[r.dr].name : '', r.cc ? `${r.cc} cheer${r.cc === 1 ? '' : 's'}` : '', r.w ? `${r.w} win${r.w === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ');
     li.append(d, n, m); ul.append(li);
   }
-  $('count').textContent = net.mode === 'web' && !net.connected ? 'Connecting…' : net.live ? `${rows.length} in the pub` : 'Just you tonight';
+  const cnt = $('count');
+  if (net.mode === 'web' && !net.connected) cnt.textContent = 'Connecting…';
+  else if (!net.live) cnt.textContent = 'Just you tonight';
+  else {
+    cnt.textContent = `${rows.length} in the pub`;
+    if (net.online) { const b = document.createElement('b'); b.textContent = ` · ● ${Math.max(net.online, rows.length)} online`; b.title = 'Players in every Pixel Pub right now, private pubs included'; cnt.append(b); }
+  }
   roomUi();
 }
 let roomUiMode = '';

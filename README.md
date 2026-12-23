@@ -8,12 +8,14 @@ A cosy pixel-art pub in your browser where friends meet up, order a drink, chat,
 
 ## What you can do
 
-- **Walk around the pub.** It has a bartender who pours your order, shelves of bottles, a crackling fireplace, snow falling past the windows, and a jukebox with chiptune music.
+- **Walk around the pub.** It has a bartender who pours your order, shelves of bottles, a crackling fireplace and snow falling past the windows.
+- **Pick the music.** The jukebox has five chiptune songs, from the slow *Snowfall Waltz* to the fast *Polka Night*. Your pick plays for everyone in the pub, in time with each other, and the **Music** button turns it on or off just for you.
 - **Order a drink** at the bar: lager, stout, IPA, cider, or the alcohol-free zero lager and lemonade. Hold **Sip** to drink. A few pints make your walk wobble a little and your darts aim worse (it's only cosmetic).
 - **Talk.** Chat appears in speech bubbles over your head and in the chat log.
 - **Raise a glass.** Stand next to a friend and both press **Cheers** at about the same moment to clink.
 - **Wave and dance**, and dress up: eight shirt colours, four skin tones, and six hats (beanie, cap, top hat, viking helmet, party hat).
 - **Meet the regulars.** Kalju, Aino, Ruslan, Merike, Jaak and Olga wander between the bar, the fire, the dance floor and the darts line, chatting as they go. Walk up and press **Use** to talk to one, or **Cheers** next to one with a drink and they'll clink back. Muki, the pub dog, naps by the fire and loves being petted. Everyone in the pub sees the regulars in the same places.
+- **See who's around.** The top bar shows how many people are in your pub and how many are online across every Pixel Pub, private pubs included.
 - **Keep score.** The sidebar shows who's in, what they're drinking, how many cheers they've shared and how many games they've won.
 
 ## Minigames
@@ -73,7 +75,7 @@ python3 -m http.server 8000
 | `js/npcs.js` | The regulars and the pub dog |
 | `js/games.js` | The four minigames and the quiz questions |
 | `js/net.js` | Multiplayer: claude.ai live room or public MQTT brokers |
-| `js/sfx.js` | Sound effects and the jukebox tune (Web Audio) |
+| `js/sfx.js` | Sound effects and the five jukebox songs (Web Audio) |
 | `lib/mqtt.esm.js` | [MQTT.js](https://github.com/mqttjs/MQTT.js) (MIT licence) |
 
 Drink responsibly in real life. In the Pixel Pub you can have as many as you like.

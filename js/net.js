@@ -11,11 +11,12 @@ const TOPIC = 'pixel-pub-v1';
 const SEND_EVERY = 80;     // ms between state updates while something changes
 const HEARTBEAT = 2000;    // full state every 2 s, so newcomers and lost messages catch up
 const TIMEOUT = 7000;      // a player we haven't heard from for this long has left
+const ONLINE_EVERY = 10000, ONLINE_TIMEOUT = 25000;   // the "N online" count across all pubs
 
 export const roomName = () => (decodeURIComponent(location.hash.slice(1)).toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'main');
 
 export function createNet() {
-  let peers = [], myPeer = null, mode = 'solo', ready = false;
+  let peers = [], myPeer = null, mode = 'solo', ready = false, online = null;
   const mine = {};          // my whole presence object
   const listeners = [];
   const notify = () => { for (const f of listeners) f({ peers }); };
@@ -41,7 +42,8 @@ export function createNet() {
   async function initWeb() {
     const mqtt = (await import('../lib/mqtt.esm.js')).default;
     const id = 'w' + Math.random().toString(36).slice(2, 12);
-    const topic = `${TOPIC}/${roomName()}`;
+    const topic = `${TOPIC}/${roomName()}`, onlineTopic = `${TOPIC}/_online`;
+    const seenOnline = new Map();   // id -> last heard (ms)
     const others = new Map();   // id -> { p, s, at }
     let seq = 0;
     myPeer = id; mode = 'web';
@@ -66,12 +68,29 @@ export function createNet() {
       else if (o) { o.s = m.s; o.at = Date.now(); }
       rebuild();
     };
+    const countOnline = () => {
+      const now = Date.now();
+      for (const [k, at] of seenOnline) if (now - at > ONLINE_TIMEOUT) seenOnline.delete(k);
+      const n = seenOnline.size + 1;
+      if (n !== online) { online = n; notify(); }
+    };
+    const heard = (buf) => {
+      if (buf.length > 200) return;
+      let m; try { m = JSON.parse(new TextDecoder().decode(buf)); } catch (e) { return; }
+      if (!m || typeof m.i !== 'string' || m.i.length > 20 || m.i === id) return;
+      if (m.bye) seenOnline.delete(m.i); else seenOnline.set(m.i, Date.now());
+      countOnline();
+    };
+    setInterval(() => {
+      for (const c of web.clients) if (c.connected) c.publish(onlineTopic, JSON.stringify({ i: id }));
+      countOnline();
+    }, ONLINE_EVERY);
     web = {
       dirty: false,
       clients: BROKERS.map((url) => {
         const c = mqtt.connect(url, { clientId: 'pp_' + id + '_' + Math.random().toString(36).slice(2, 6), clean: true, keepalive: 30, reconnectPeriod: 4000, connectTimeout: 9000 });
-        c.on('connect', () => { c.subscribe(topic); send('hi', mine); });
-        c.on('message', (_t, buf) => receive(buf));
+        c.on('connect', () => { c.subscribe([topic, onlineTopic]); send('hi', mine); c.publish(onlineTopic, JSON.stringify({ i: id })); });
+        c.on('message', (t, buf) => { if (t === onlineTopic) heard(buf); else receive(buf); });
         c.on('error', () => {});
         return c;
       }),
@@ -83,7 +102,7 @@ export function createNet() {
       for (const [k, o] of others) if (now - o.at > TIMEOUT) { others.delete(k); gone = true; }
       if (gone) rebuild();
     }, HEARTBEAT);
-    addEventListener('pagehide', () => send('bye'));
+    addEventListener('pagehide', () => { send('bye'); for (const c of web.clients) if (c.connected) c.publish(onlineTopic, JSON.stringify({ i: id, bye: 1 })); });
     addEventListener('hashchange', () => location.reload());
     rebuild();
     return true;
@@ -110,6 +129,7 @@ export function createNet() {
     get live() { return mode !== 'solo'; },
     get mode() { return mode; },
     get ready() { return ready; },
+    get online() { return online; },   // players in every pub (public web only), or null
     get connected() { return mode === 'room' ? true : mode === 'web' ? web.clients.some((c) => c.connected) : false; },
     get myPeer() { return myPeer || 'me'; },
   };
