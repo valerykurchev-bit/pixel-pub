@@ -13,6 +13,7 @@ A cosy pixel-art pub in your browser where friends meet up, order a drink, chat,
 - **Talk.** Chat appears in speech bubbles over your head and in the chat log.
 - **Raise a glass.** Stand next to a friend and both press **Cheers** at about the same moment to clink.
 - **Wave and dance**, and dress up: eight shirt colours, four skin tones, and six hats (beanie, cap, top hat, viking helmet, party hat).
+- **Meet the regulars.** Kalju, Aino, Ruslan, Merike, Jaak and Olga wander between the bar, the fire, the dance floor and the darts line, chatting as they go. Walk up and press **Use** to talk to one, or **Cheers** next to one with a drink and they'll clink back. Muki, the pub dog, naps by the fire and loves being petted. Everyone in the pub sees the regulars in the same places.
 - **Keep score.** The sidebar shows who's in, what they're drinking, how many cheers they've shared and how many games they've won.
 
 ## Minigames
@@ -69,6 +70,7 @@ python3 -m http.server 8000
 | `index.html`, `pub.css` | Page layout, menus and styles |
 | `js/main.js` | Movement, drinks, chat, cheers, other players, minigame tables |
 | `js/art.js` | All the pixel art: the pub, the people, hats and mugs, drawn in code |
+| `js/npcs.js` | The regulars and the pub dog |
 | `js/games.js` | The four minigames and the quiz questions |
 | `js/net.js` | Multiplayer: claude.ai live room or public MQTT brokers |
 | `js/sfx.js` | Sound effects and the jukebox tune (Web Audio) |

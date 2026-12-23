@@ -5,6 +5,7 @@ import { createNet, clampN, str, roomName } from './net.js';
 // where anyone can play without a claude.ai account
 const PUBLIC_URL = 'https://valerykurchev-bit.github.io/pixel-pub/';
 import { sfx, unlock, setMusic } from './sfx.js';
+import { createNpcs, drawDog } from './npcs.js';
 
 const $ = (id) => document.getElementById(id);
 const cv = $('cv'), view = $('view'), ctx = cv.getContext('2d');
@@ -150,6 +151,9 @@ function nearby() {
   const b = SPOTS.bar;
   if (me.x >= b.x0 && me.x <= b.x1 && me.y >= b.y0 && me.y <= b.y1) return { kind: 'bar', label: me.drink && me.lv > 0 ? 'Order another drink' : 'Order a drink' };
   if (Math.hypot(SPOTS.jukebox.x - me.x, SPOTS.jukebox.y - me.y) < 18) return { kind: 'jukebox', label: musicOn ? 'Jukebox: stop the music' : 'Jukebox: play some music' };
+  let best = null, bd = 14;
+  for (const c of crowd) { const d = Math.hypot(c.x - me.x, c.y - me.y); if (d < bd) { bd = d; best = c; } }
+  if (best) return { kind: 'npc', npc: best, label: best.dog ? 'Pet Muki' : `Talk to ${best.nm}` };
   return null;
 }
 function use(what) {
@@ -157,6 +161,12 @@ function use(what) {
   if (!n) { toast('Walk up to the bar, a table or the jukebox.'); return; }
   if (n.kind === 'bar') openDrinks();
   else if (n.kind === 'jukebox') toggleMusic();
+  else if (n.kind === 'npc') {
+    const t = performance.now() / 1000;
+    npcs.talk(n.npc, t);
+    if (n.npc.dog) { sfx.good(); for (let i = 0; i < 6; i++) particles.push({ x: n.npc.x, y: n.npc.y - 10, vx: (Math.random() - 0.5) * 20, vy: -20 - Math.random() * 20, life: 1, col: '#ff7a90' }); }
+    else sfx.chat();
+  }
   else if (n.st) openStation(n.st);
 }
 function setSip(on) {
@@ -166,6 +176,14 @@ function setSip(on) {
 function cheers() {
   if (!me.drink) { toast('Grab a drink at the bar to raise a glass.'); return; }
   me.ch++; local.chT = performance.now() / 1000; publish({ ch: me.ch });
+  // the regulars always raise a glass back
+  const mate = crowd.find((c) => !c.dog && c.drink && Math.hypot(c.x - me.x, c.y - me.y) < 34);
+  if (mate) setTimeout(() => {
+    me.cc++; sfx.clink(); toast(`Cheers with ${mate.nm}!`);
+    const mx = (mate.x + me.x) / 2, my = Math.min(mate.y, me.y) - 22;
+    for (let i = 0; i < 14; i++) particles.push({ x: mx, y: my, vx: (Math.random() - 0.5) * 60, vy: -Math.random() * 50 - 10, life: 0.9, col: i % 2 ? '#f2c230' : '#fff6dc' });
+    npcs.talk({ id: mate.id }, performance.now() / 1000);
+  }, 350);
 }
 function wave() { me.emo = { n: me.emo.n + 1, k: 'wave' }; local.waveUntil = performance.now() / 1000 + 2; publish({ emo: me.emo }); }
 function dance() { me.emo = { n: me.emo.n + 1, k: me.emo.k === 'dance' ? '' : 'dance' }; publish({ emo: me.emo }); }
@@ -417,6 +435,9 @@ function clear(ax, ay, bx, by) {
   for (let k = 1; k <= n; k++) if (blocked(ax + (bx - ax) * k / n, ay + (by - ay) * k / n)) return false;
   return true;
 }
+const npcs = createNpcs({ findPath, blocked });
+let crowd = [];   // regulars + dog this frame
+
 function walkTo(x, y, useId) {
   const path = findPath(me.x, me.y, x, y);
   local.target = path && path.length ? { path, use: useId } : (useId ? { path: [], use: useId } : null);
@@ -457,6 +478,7 @@ function frame(nowMs) {
   const dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs;
   const t = nowMs / 1000;
   syncPeers(t);
+  crowd = npcs.update(Date.now() / 1000, t);
   if ($('panel').hidden && $('drinks').hidden && $('intro').hidden) move(dt, t); else me.moving = false;
 
   // drinking
@@ -513,8 +535,13 @@ function draw(t, dt) {
     people.push({ x: r.x, y: r.y, nm: p.nm, col: p.col, o: { col: p.col, skin: p.skin, hat: p.hat, dir: p.dir, moving: p.mv, drink: p.dr, lv: p.lv, bz: p.bz,
       raise: p.sp || t - r.chAt < 1.2, dance: p.emoK === 'dance', wave: p.emoK === 'wave' }, sayAt: r.sayAt, say: r.sayTxt });
   }
+  for (const c of crowd) people.push(c.dog ? { npc: true, dog: c, x: c.x, y: c.y, nm: '', o: {}, say: c.say, sayAt: c.say ? t : -1e9 }
+    : { npc: true, x: c.x, y: c.y, nm: c.nm, o: c.o, say: c.say, sayAt: c.say ? t : -1e9 });
   people.sort((a, b) => a.y - b.y);
-  for (const p of people) drawChar(lc, p.x, p.y, p.o, t + (p.me ? 0 : p.x * 0.01));
+  for (const p of people) {
+    if (p.dog) drawDog(lc, p.x, p.y, p.dog, t);
+    else drawChar(lc, p.x, p.y, p.o, t + (p.me ? 0 : p.x * 0.01));
+  }
 
   for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 120 * dt; p.life -= dt; lc.fillStyle = p.col; lc.fillRect(p.x | 0, p.y | 0, 1, 1); }
   for (let i = particles.length - 1; i >= 0; i--) if (particles[i].life <= 0) particles.splice(i, 1);
@@ -537,9 +564,11 @@ function draw(t, dt) {
   ctx.font = `600 ${fs}px "Pixelify Sans", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
   ctx.lineJoin = 'round';
   for (const p of people) {
-    const sx = ox + p.x * s, sy = oy + (p.y - (p.o.hat === 3 ? 26 : 23)) * s;
-    ctx.lineWidth = Math.max(3, fs / 4); ctx.strokeStyle = 'rgba(18,10,6,.9)'; ctx.strokeText(p.nm, sx, sy);
-    ctx.fillStyle = p.me ? '#f2a33a' : '#f6e7c8'; ctx.fillText(p.nm, sx, sy);
+    const sx = ox + p.x * s, sy = oy + (p.y - (p.dog ? 10 : p.o.hat === 3 ? 26 : 23)) * s;
+    if (p.nm) {
+      ctx.lineWidth = Math.max(3, fs / 4); ctx.strokeStyle = 'rgba(18,10,6,.9)'; ctx.strokeText(p.nm, sx, sy);
+      ctx.fillStyle = p.me ? '#f2a33a' : p.npc ? '#b8a283' : '#f6e7c8'; ctx.fillText(p.nm, sx, sy);
+    }
     if (p.say && t - p.sayAt < 6) bubble(p.say, sx, sy - fs * 1.2, fs, cw);
   }
   const n = $('panel').hidden && $('drinks').hidden ? nearby() : null;
